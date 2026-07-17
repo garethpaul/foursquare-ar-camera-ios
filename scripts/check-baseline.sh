@@ -141,6 +141,7 @@ from pathlib import Path
 makefile = Path(sys.argv[1]).read_text()
 fail_fast_contract = (
     'SWIFTC="$(SWIFTC)" "$(ROOT)/scripts/run-foursquare-response-url-tests.sh" && \\',
+    'SWIFTC="$(SWIFTC)" "$(ROOT)/scripts/run-foursquare-request-location-tests.sh" && \\',
     'SWIFTC="$(SWIFTC)" "$(ROOT)/scripts/run-foursquare-venue-distance-tests.sh" && \\',
     'SWIFTC="$(SWIFTC)" "$(ROOT)/scripts/run-foursquare-venue-text-tests.sh" && \\',
     'SWIFTC="$(SWIFTC)" "$(ROOT)/scripts/run-foursquare-venue-lookup-state-tests.sh" && \\',
@@ -185,6 +186,18 @@ for runner_path in map(Path, sys.argv[1:]):
                 f"{runner_path.name} must retain signal binding: {binding}"
             )
 PY
+
+# Each runner must RUN its compiled harness, not merely compile it. The pin is
+# whole-line (grep -Fxq): the compile line ends with -o "$BUILD_DIR/<name>", so a
+# substring pin on the bare exec line would be satisfied by compilation alone.
+for runner in "$ROOT_DIR"/scripts/run-foursquare-*-tests.sh; do
+  runner_name=$(basename "$runner" .sh)
+  exec_line=$(printf '"$BUILD_DIR/%s"' "${runner_name#run-}")
+  if ! grep -Fxq "$exec_line" "$runner"; then
+    printf '%s\n' "$runner_name.sh must execute its compiled harness binary: $exec_line" >&2
+    exit 1
+  fi
+done
 
 for runner_signal_plan_contract in \
   "status: completed" \
